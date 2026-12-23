@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import messagebox
 import threading
 import os
+import time
 from playwright.sync_api import sync_playwright
 
 PROFILE_DIR = os.path.join(os.getcwd(), "uae_browser_profile")
@@ -42,6 +43,7 @@ def parse_proxy(raw_proxy, raw_user, raw_pass):
     return proxy_config
 
 def launch_browser(proxy_raw, proxy_user, proxy_pass, start_url):
+    context = None
     try:
         proxy_config = parse_proxy(proxy_raw, proxy_user, proxy_pass)
         with sync_playwright() as p:
@@ -54,8 +56,9 @@ def launch_browser(proxy_raw, proxy_user, proxy_pass, start_url):
                 timezone_id="Asia/Dubai",
                 geolocation={"latitude": 25.2048, "longitude": 55.2708},
                 permissions=["geolocation"],
-                viewport={"width": 1280, "height": 720},
+                viewport=None,
                 args=[
+                    "--start-maximized",
                     "--disable-blink-features=AutomationControlled",
                     "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
                     "--webrtc-ip-handling-policy=disable_non_proxied_udp",
@@ -73,12 +76,22 @@ def launch_browser(proxy_raw, proxy_user, proxy_pass, start_url):
             target_url = start_url.strip() if start_url.strip() else "https://whoer.net"
             if not target_url.startswith("http"):
                 target_url = "https://" + target_url
-            page.goto(target_url, timeout=60000)
 
-            page.wait_for_event("close", timeout=0)
-            context.close()
+            # Page load fail bhi ho to browser BAND NA HO
+            try:
+                page.goto(target_url, timeout=30000, wait_until="domcontentloaded")
+            except Exception as nav_err:
+                root.after(0, lambda e=nav_err: messagebox.showwarning(
+                    "Proxy Slow / Dead",
+                    f"Website load nahi hui (shayad proxy band hai), lekin browser khula rakha hai.\n\nError: {e}"
+                ))
+
+            # Jab tak user khud saare tabs/browser band na kare, khula rahe
+            while len(context.pages) > 0:
+                time.sleep(1)
+
     except Exception as e:
-        root.after(0, lambda: messagebox.showerror("Error", f"Browser launch nahi hua:\n{e}"))
+        root.after(0, lambda err=e: messagebox.showerror("Error", f"Browser launch nahi hua:\n{err}"))
 
 def on_launch_click():
     proxy_raw = entry_proxy.get()
