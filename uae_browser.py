@@ -14,7 +14,6 @@ def parse_proxy(raw_proxy, raw_user, raw_pass):
     if not raw_proxy:
         return None
 
-    # Support host:port:user:pass format directly
     scheme = "http://"
     clean_proxy = raw_proxy
     if raw_proxy.startswith("socks5://"):
@@ -48,6 +47,7 @@ def launch_browser(proxy_raw, proxy_user, proxy_pass, start_url):
         with sync_playwright() as p:
             context = p.chromium.launch_persistent_context(
                 user_data_dir=PROFILE_DIR,
+                channel="chrome",
                 headless=False,
                 proxy=proxy_config,
                 locale="en-AE",
